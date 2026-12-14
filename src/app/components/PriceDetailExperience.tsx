@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion, useScroll } from 'motion/react'
 import Link from './SiteLink'
 import ServicePageBackdrop from './ServicePageBackdrop'
 import type { PriceCategory } from '../harga/packages'
@@ -76,19 +76,12 @@ export default function PriceDetailExperience({
 
   const reduceMotion = useReducedMotion()
   const factorsTimelineRef = useRef<HTMLDivElement>(null)
-  const briefSectionRef = useRef<HTMLElement>(null)
   const copyTimerRef = useRef<number | null>(null)
 
   const { scrollYProgress: factorsScrollProgress } = useScroll({
     target: factorsTimelineRef,
     offset: ['start 78%', 'end 62%'],
   })
-
-  const { scrollYProgress: briefScrollProgress } = useScroll({
-    target: briefSectionRef,
-    offset: ['start end', 'end start'],
-  })
-  const briefBackdropY = useTransform(briefScrollProgress, [0, 1], [-22, 22])
 
   useEffect(() => {
     setActivePackage(category.packages.length > 1 ? 1 : 0)
@@ -487,17 +480,10 @@ export default function PriceDetailExperience({
       </section>
 
       <section
-        ref={briefSectionRef}
         className={styles.discussionSection}
         id="diskusi"
         aria-labelledby="price-discussion-title"
       >
-        <motion.div
-          className={styles.briefBackdropAura}
-          style={reduceMotion ? undefined : { y: briefBackdropY }}
-          aria-hidden="true"
-        />
-
         <div className={styles.discussionContainer} data-scroll-reveal="off">
           <motion.div
             className={styles.discussionIntro}

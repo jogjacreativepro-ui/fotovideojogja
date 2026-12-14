@@ -81,4 +81,6 @@ export type StudioMediaAsset = {
   name: string
   folder: string
   kind: 'image' | 'video'
+  source?: 'supabase' | 'local'
+  deletable?: boolean
 }

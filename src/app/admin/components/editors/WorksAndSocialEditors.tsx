@@ -1,11 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CmsContent, SocialPostItem } from '../../../../lib/cms-types'
 import {
   firstFieldErrorMessage,
+  focusValidationField,
   generateUniqueKey,
   validateSocialPost,
+  type ValidationFocusRequest,
 } from '../../../../lib/cms-validation'
 import { studioMediaUrl } from '../../../../lib/supabase/media'
 import EditorDrawer from '../EditorDrawer'
@@ -30,6 +32,7 @@ type SocialEditorProps = {
   onPickMedia: (req: MediaRequest) => void
   onRequestDelete: (label: string, onConfirm: () => void, confirmLabel?: string) => void
   showValidation?: boolean
+  validationFocus?: ValidationFocusRequest | null
 }
 
 export function SocialEditor({
@@ -38,12 +41,26 @@ export function SocialEditor({
   onPickMedia,
   onRequestDelete,
   showValidation = false,
+  validationFocus = null,
 }: SocialEditorProps) {
   const [search, setSearch] = useState('')
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [drawerSubmitted, setDrawerSubmitted] = useState(false)
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({})
   const posts = content.socialGallery
+
+  useEffect(() => {
+    if (!validationFocus || validationFocus.issue.section !== 'social') return
+    const { itemIndex, fieldId } = validationFocus.issue
+    if (typeof itemIndex === 'number' && itemIndex >= 0 && itemIndex < posts.length) {
+      setSearch('')
+      setEditingIndex(itemIndex)
+      setDrawerSubmitted(true)
+      setTouchedFields({})
+      return focusValidationField(fieldId, 3)
+    }
+    return undefined
+  }, [validationFocus, posts.length])
 
   const indexedPosts = posts.map((post, index) => ({ post, index }))
   const filtered = indexedPosts.filter(({ post }) => {
@@ -232,7 +249,7 @@ export function SocialEditor({
                         aria-label={`Hapus ${post.shortcode || index + 1}`}
                         onClick={() =>
                           onRequestDelete(
-                            `Hapus postingan "${post.shortcode || `#${index + 1}`}" dari galeri?`,
+                            `Hapus postingan "${post.shortcode.trim() || `#${String(index + 1).padStart(2, '0')}`}" dari galeri?`,
                             () => {
                               if (editingIndex === index) openSocialDrawer(null)
                               else if (editingIndex !== null && editingIndex > index) {
@@ -265,7 +282,7 @@ export function SocialEditor({
             ? `INSTAGRAM · #${String(editingIndex + 1).padStart(2, '0')}`
             : ''
         }
-        title={editingPost?.shortcode || 'Sunting Postingan'}
+        title={editingPost?.shortcode.trim() || 'Sunting Postingan'}
         onClose={() => openSocialDrawer(null)}
         onValidate={validateSocialDrawer}
         validationMessage={drawerSubmitted ? firstFieldErrorMessage(postErrors) : null}
@@ -336,7 +353,7 @@ export function SocialEditor({
                 placeholder="Kosongkan jika postingan foto"
                 onChange={event =>
                   updatePost(editingIndex, {
-                    video: event.target.value.trim() ? event.target.value : undefined,
+                    video: event.target.value === '' ? undefined : event.target.value,
                   })
                 }
               />

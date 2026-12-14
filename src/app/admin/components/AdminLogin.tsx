@@ -6,7 +6,7 @@ import { DEFAULT_BRAND_LOGO_URL } from '../../../lib/supabase/media'
 import { AlertIcon, EyeIcon, EyeOffIcon } from './AdminIcons'
 
 type AdminLoginProps = {
-  onSuccess: () => void
+  onSuccess: (adminName?: string | null) => void
 }
 
 export default function AdminLogin({ onSuccess }: AdminLoginProps) {
@@ -31,7 +31,11 @@ export default function AdminLogin({ onSuccess }: AdminLoginProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       })
-      const payload = (await response.json()) as { authenticated?: boolean; error?: string }
+      const payload = (await response.json()) as {
+        authenticated?: boolean
+        name?: string | null
+        error?: string
+      }
 
       if (!response.ok || !payload.authenticated) {
         setError(payload.error || 'Kata sandi tidak sesuai. Periksa kembali lalu coba lagi.')
@@ -39,7 +43,7 @@ export default function AdminLogin({ onSuccess }: AdminLoginProps) {
         return
       }
 
-      onSuccess()
+      onSuccess(payload.name ?? null)
     } catch {
       setError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.')
       setSubmitting(false)

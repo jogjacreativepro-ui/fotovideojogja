@@ -1,13 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { CmsContent, StudioMediaAsset } from '../../../lib/cms-types'
 import {
   areCmsContentsEqual,
+  collectCmsMediaUrls,
   normalizeCmsContentForSave,
   validateCmsContentPayload,
   type AdminSectionId,
+  type CmsValidationIssue,
+  type ValidationFocusRequest,
 } from '../../../lib/cms-validation'
 import { DEFAULT_BRAND_LOGO_URL } from '../../../lib/supabase/media'
 import { HomeEditor, ContactEditor } from './editors/HomeAndContactEditors'
@@ -47,10 +50,22 @@ const NAV_ITEMS: NavItem[] = [
 const NAV_GROUPS: NavItem['group'][] = ['HALAMAN UTAMA', 'KATALOG PRODUKSI', 'MEDIA & KONTAK']
 
 type AdminWorkspaceProps = {
+  initialAdminName?: string | null
   initialContent: CmsContent | null
   initialAssets: StudioMediaAsset[]
   initialAdminWriteWarning?: string | null
   onLoggedOut: () => void
+}
+
+type FeedbackState =
+  | { kind: 'success'; message: string }
+  | { kind: 'error'; source: 'validation' | 'request'; message: string }
+  | null
+
+function formatValidationFeedback(issues: CmsValidationIssue[]): string {
+  return issues.length === 1
+    ? issues[0].message
+    : `Ada ${issues.length} field wajib yang belum valid: ${issues[0].message}`
 }
 
 function cloneCmsContent(value: CmsContent): CmsContent {
@@ -70,11 +85,13 @@ function formatSavedTime(iso: string | null): string {
 }
 
 export default function AdminWorkspace({
+  initialAdminName = null,
   initialContent,
   initialAssets,
   initialAdminWriteWarning = null,
   onLoggedOut,
 }: AdminWorkspaceProps) {
+  const [adminName, setAdminName] = useState<string>(() => initialAdminName?.trim() || 'NORTH CMS')
   const [activeSection, setActiveSection] = useState<AdminSectionId>('home')
   const [content, setContent] = useState<CmsContent | null>(() =>
     initialContent ? cloneCmsContent(initialContent) : null,
@@ -90,7 +107,9 @@ export default function AdminWorkspace({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [showValidation, setShowValidation] = useState(false)
-  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackState>(null)
+  const [validationFocus, setValidationFocus] = useState<ValidationFocusRequest | null>(null)
+  const validationSeqRef = useRef(0)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const mobileDrawerRef = useRef<HTMLDivElement>(null)
@@ -133,6 +152,7 @@ export default function AdminWorkspace({
         return
       }
       const payload = (await response.json()) as {
+        adminName?: string
         content?: CmsContent
         assets?: StudioMediaAsset[]
         adminWriteWarning?: string | null
@@ -142,6 +162,9 @@ export default function AdminWorkspace({
         setLoadError(payload.error || 'Gagal memuat konten studio dari server.')
         setLoadState('error')
         return
+      }
+      if (payload.adminName?.trim()) {
+        setAdminName(payload.adminName.trim())
       }
       setContent(cloneCmsContent(payload.content))
       setSavedContent(cloneCmsContent(payload.content))
@@ -173,6 +196,44 @@ export default function AdminWorkspace({
   const isDirty = content !== null && !areCmsContentsEqual(content, savedContent)
   const currentNav = NAV_ITEMS.find(item => item.id === activeSection) ?? NAV_ITEMS[0]
 
+  const usedMediaUrls = useMemo(() => {
+    const urls = collectCmsMediaUrls(content)
+    for (const url of collectCmsMediaUrls(savedContent)) {
+      urls.add(url)
+    }
+    return urls
+  }, [content, savedContent])
+
+  const handleContentChange = useCallback(
+    (next: CmsContent) => {
+      setContent(next)
+      const isValidationFeedback = feedback?.kind === 'error' && feedback.source === 'validation'
+
+      if (showValidation || isValidationFeedback) {
+        const normalized = normalizeCmsContentForSave(next)
+        const remainingIssues = validateCmsContentPayload(normalized)
+        if (remainingIssues.length === 0) {
+          setShowValidation(false)
+          if (isValidationFeedback) {
+            setFeedback(null)
+          }
+        } else if (isValidationFeedback) {
+          setFeedback({
+            kind: 'error',
+            source: 'validation',
+            message: formatValidationFeedback(remainingIssues),
+          })
+        }
+        return
+      }
+
+      if (feedback?.kind === 'success' && !areCmsContentsEqual(next, savedContent)) {
+        setFeedback(null)
+      }
+    },
+    [feedback, savedContent, showValidation],
+  )
+
   useEffect(() => {
     if (!isDirty) return
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -192,11 +253,11 @@ export default function AdminWorkspace({
       setActiveSection(validationIssues[0].section)
       setFeedback({
         kind: 'error',
-        message:
-          validationIssues.length === 1
-            ? validationIssues[0].message
-            : `Ada ${validationIssues.length} field wajib yang belum valid: ${validationIssues[0].message}`,
+        source: 'validation',
+        message: formatValidationFeedback(validationIssues),
       })
+      validationSeqRef.current += 1
+      setValidationFocus({ issue: validationIssues[0], seq: validationSeqRef.current })
       return
     }
 
@@ -216,11 +277,22 @@ export default function AdminWorkspace({
       const payload = (await response.json()) as {
         ok?: boolean
         content?: CmsContent
+        issues?: CmsValidationIssue[]
         error?: string
       }
       if (!response.ok || !payload.ok || !payload.content) {
+        if (response.status === 422 || response.status === 400) {
+          setShowValidation(true)
+          const firstIssue = payload.issues?.[0]
+          if (firstIssue) {
+            setActiveSection(firstIssue.section)
+            validationSeqRef.current += 1
+            setValidationFocus({ issue: firstIssue, seq: validationSeqRef.current })
+          }
+        }
         setFeedback({
           kind: 'error',
+          source: response.status === 422 ? 'validation' : 'request',
           message: payload.error || 'Gagal menyimpan perubahan. Silakan coba lagi.',
         })
         return
@@ -236,6 +308,7 @@ export default function AdminWorkspace({
     } catch {
       setFeedback({
         kind: 'error',
+        source: 'request',
         message: 'Terjadi gangguan jaringan saat menyimpan perubahan.',
       })
     } finally {
@@ -412,7 +485,7 @@ export default function AdminWorkspace({
                   width={44}
                   height={32}
                 />
-                <span className="np-admin-brand-text">NORTH CMS</span>
+                <span className="np-admin-brand-text">{adminName}</span>
               </div>
               <button
                 type="button"
@@ -575,55 +648,61 @@ export default function AdminWorkspace({
                 {activeSection === 'home' && (
                   <HomeEditor
                     content={content}
-                    onChange={setContent}
+                    onChange={handleContentChange}
                     onPickMedia={openMediaPicker}
                     onRequestDelete={requestDeleteConfirmation}
                     showValidation={showValidation}
+                    validationFocus={validationFocus}
                   />
                 )}
                 {activeSection === 'services' && (
                   <ServicesEditor
                     content={content}
-                    onChange={setContent}
+                    onChange={handleContentChange}
                     onPickMedia={openMediaPicker}
                     onRequestDelete={requestDeleteConfirmation}
                     onNavigateSamples={() => setActiveSection('samples')}
                     showValidation={showValidation}
+                    validationFocus={validationFocus}
                   />
                 )}
                 {activeSection === 'pricing' && (
                   <PricingEditor
                     content={content}
-                    onChange={setContent}
+                    onChange={handleContentChange}
                     onPickMedia={openMediaPicker}
                     onRequestDelete={requestDeleteConfirmation}
                     showValidation={showValidation}
+                    validationFocus={validationFocus}
                   />
                 )}
                 {activeSection === 'samples' && (
                   <SamplesEditor
                     content={content}
-                    onChange={setContent}
+                    onChange={handleContentChange}
                     onPickMedia={openMediaPicker}
                     onRequestDelete={requestDeleteConfirmation}
                     showValidation={showValidation}
+                    validationFocus={validationFocus}
                   />
                 )}
                 {activeSection === 'social' && (
                   <SocialEditor
                     content={content}
-                    onChange={setContent}
+                    onChange={handleContentChange}
                     onPickMedia={openMediaPicker}
                     onRequestDelete={requestDeleteConfirmation}
                     showValidation={showValidation}
+                    validationFocus={validationFocus}
                   />
                 )}
                 {activeSection === 'contact' && (
                   <ContactEditor
                     content={content}
-                    onChange={setContent}
+                    onChange={handleContentChange}
                     onPickMedia={openMediaPicker}
                     showValidation={showValidation}
+                    validationFocus={validationFocus}
                   />
                 )}
               </>
@@ -661,7 +740,7 @@ export default function AdminWorkspace({
                       width={44}
                       height={32}
                     />
-                    <span>NORTH CMS</span>
+                    <span>{adminName}</span>
                   </div>
                   <button
                     ref={mobileCloseBtnRef}
@@ -706,8 +785,10 @@ export default function AdminWorkspace({
         acceptVideo={mediaModal.acceptVideo}
         currentUrl={mediaModal.currentUrl}
         assets={assets}
+        usedUrls={usedMediaUrls}
         onSelect={mediaModal.onSelect}
         onAssetsUpdated={setAssets}
+        onRequestDelete={requestDeleteConfirmation}
         onClose={() => setMediaModal(prev => ({ ...prev, isOpen: false }))}
       />
 

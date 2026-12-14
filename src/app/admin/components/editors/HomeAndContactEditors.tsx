@@ -1,7 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CmsContent } from '../../../../lib/cms-types'
+import {
+  focusValidationField,
+  isBlank,
+  isValidHttpUrl,
+  type ValidationFocusRequest,
+} from '../../../../lib/cms-validation'
 import { DEFAULT_BRAND_LOGO_URL, DEFAULT_CTA_BG_URL, DEFAULT_HERO_BG_URL } from '../../../../lib/supabase/media'
 import AdminTabs, { type AdminTabOption } from '../AdminTabs'
 import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon, ImageIcon, PlusIcon, TrashIcon } from '../AdminIcons'
@@ -18,6 +24,7 @@ type HomeEditorProps = {
   onPickMedia: (req: MediaRequest) => void
   onRequestDelete: (label: string, onConfirm: () => void, confirmLabel?: string) => void
   showValidation?: boolean
+  validationFocus?: ValidationFocusRequest | null
 }
 
 type ContactEditorProps = {
@@ -25,6 +32,7 @@ type ContactEditorProps = {
   onChange: (next: CmsContent) => void
   onPickMedia: (req: MediaRequest) => void
   showValidation?: boolean
+  validationFocus?: ValidationFocusRequest | null
 }
 
 type HomeTab = 'hero' | 'about' | 'cta'
@@ -35,29 +43,26 @@ const HOME_TABS: AdminTabOption<HomeTab>[] = [
   { id: 'cta', label: 'Ajakan Kolaborasi' },
 ]
 
-function isBlank(value: string): boolean {
-  return value.trim().length === 0
-}
-
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value.trim())
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-  } catch {
-    return false
-  }
-}
-
 export function HomeEditor({
   content,
   onChange,
   onPickMedia,
   onRequestDelete,
   showValidation = false,
+  validationFocus = null,
 }: HomeEditorProps) {
   const [activeTab, setActiveTab] = useState<HomeTab>('hero')
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const { hero, about, ctaBand } = content
+
+  useEffect(() => {
+    if (!validationFocus || validationFocus.issue.section !== 'home') return
+    const { tab, fieldId } = validationFocus.issue
+    if (tab === 'hero' || tab === 'about' || tab === 'cta') {
+      setActiveTab(tab)
+    }
+    return focusValidationField(fieldId)
+  }, [validationFocus])
 
   function markTouched(field: string) {
     setTouched(prev => (prev[field] ? prev : { ...prev, [field]: true }))
@@ -496,7 +501,7 @@ export function HomeEditor({
                           aria-label={`Hapus prinsip ${index + 1}`}
                           onClick={() =>
                             onRequestDelete(
-                              `Hapus prinsip "${principle.title.trim() || `0${index + 1}`}"?`,
+                              `Hapus prinsip "${principle.title.trim() || String(index + 1).padStart(2, '0')}"?`,
                               () =>
                                 updateAbout({
                                   principles: about.principles.filter((_, idx) => idx !== index),
@@ -524,7 +529,9 @@ export function HomeEditor({
                         onBlur={() => markTouched(`principle-title-${index}`)}
                       />
                       {titleErr && (
-                        <p className="np-admin-field-error">Judul prinsip 0{index + 1} wajib diisi.</p>
+                        <p className="np-admin-field-error">
+                          Judul prinsip {String(index + 1).padStart(2, '0')} wajib diisi.
+                        </p>
                       )}
                     </div>
                     <div className="np-admin-field">
@@ -542,7 +549,9 @@ export function HomeEditor({
                         onBlur={() => markTouched(`principle-desc-${index}`)}
                       />
                       {descErr && (
-                        <p className="np-admin-field-error">Penjelasan prinsip 0{index + 1} wajib diisi.</p>
+                        <p className="np-admin-field-error">
+                          Penjelasan prinsip {String(index + 1).padStart(2, '0')} wajib diisi.
+                        </p>
                       )}
                     </div>
                   </div>
@@ -700,9 +709,15 @@ export function ContactEditor({
   onChange,
   onPickMedia,
   showValidation = false,
+  validationFocus = null,
 }: ContactEditorProps) {
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const { contact } = content
+
+  useEffect(() => {
+    if (!validationFocus || validationFocus.issue.section !== 'contact') return
+    return focusValidationField(validationFocus.issue.fieldId)
+  }, [validationFocus])
 
   function markTouched(field: string) {
     setTouched(prev => (prev[field] ? prev : { ...prev, [field]: true }))
@@ -830,6 +845,9 @@ export function ContactEditor({
               value={contact.logoUrl ?? DEFAULT_BRAND_LOGO_URL}
               onChange={event => updateContact({ logoUrl: event.target.value })}
             />
+            <span className="np-admin-field-hint">
+              Opsional. Kosongkan jika ingin memakai logo bawaan studio.
+            </span>
             <div className="np-admin-media-actions">
               <button
                 type="button"

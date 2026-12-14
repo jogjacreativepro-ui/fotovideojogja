@@ -1,15 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CmsContent } from '../../../../lib/cms-types'
 import {
   cleanNonEmptyLines,
   firstFieldErrorMessage,
+  focusValidationField,
   generateUniqueKey,
+  isBlank,
   validatePriceFactor,
   validatePricePackage,
   validateSampleDetail,
   validateSampleGalleryPhoto,
+  type ValidationFocusRequest,
 } from '../../../../lib/cms-validation'
 import { DEFAULT_HERO_BG_URL, studioMediaUrl } from '../../../../lib/supabase/media'
 import type { ProductionService } from '../../../layanan/services'
@@ -39,16 +42,13 @@ type CatalogEditorProps = {
   onRequestDelete: (label: string, onConfirm: () => void, confirmLabel?: string) => void
   onNavigateSamples?: () => void
   showValidation?: boolean
+  validationFocus?: ValidationFocusRequest | null
 }
 
 type MasterListItem = {
   key: string
   title: string
   subtitle: string
-}
-
-function isBlank(value: string): boolean {
-  return value.trim().length === 0
 }
 
 function getSlugError(slug: string, allSlugs: string[], currentIndex: number): string | undefined {
@@ -139,11 +139,24 @@ export function ServicesEditor({
   onRequestDelete,
   onNavigateSamples,
   showValidation = false,
+  validationFocus = null,
 }: CatalogEditorProps) {
   const services = content.services
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [tab, setTab] = useState<ServiceTab>('info')
   const [touched, setTouched] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    if (!validationFocus || validationFocus.issue.section !== 'services') return
+    const { itemIndex, tab: targetTab, fieldId } = validationFocus.issue
+    if (typeof itemIndex === 'number' && itemIndex >= 0 && itemIndex < services.length) {
+      setSelectedIndex(itemIndex)
+    }
+    if (targetTab === 'info' || targetTab === 'scope') {
+      setTab(targetTab)
+    }
+    return focusValidationField(fieldId)
+  }, [validationFocus, services.length])
 
   const activeIndex = services.length > 0 ? Math.min(selectedIndex, services.length - 1) : 0
   const active = services[activeIndex]
@@ -238,8 +251,8 @@ export function ServicesEditor({
             activeIndex={activeIndex}
             items={services.map((service, idx) => ({
               key: `svc-${idx}`,
-              title: service.name || 'Layanan tanpa nama',
-              subtitle: `/layanan/${service.slug || '-'} · ${service.scope.length} cakupan`,
+              title: service.name.trim() || 'Layanan tanpa nama',
+              subtitle: `/layanan/${service.slug.trim() || '-'} · ${service.scope.length} cakupan`,
             }))}
             onSelect={idx => setSelectedIndex(idx)}
             onMove={moveService}
@@ -261,7 +274,9 @@ export function ServicesEditor({
                   className="np-admin-btn-danger"
                   onClick={() =>
                     onRequestDelete(
-                      `Hapus layanan "${active.name || active.slug}"?`,
+                      active.name.trim()
+                        ? `Hapus layanan "${active.name.trim()}"?`
+                        : `Hapus layanan tanpa nama (#${String(activeIndex + 1).padStart(2, '0')})?`,
                       () => {
                         const next = services.filter((_, idx) => idx !== activeIndex)
                         onChange({ ...content, services: next })
@@ -527,7 +542,7 @@ export function ServicesEditor({
                                 aria-label={`Hapus cakupan ${sIdx + 1}`}
                                 onClick={() =>
                                   onRequestDelete(
-                                    `Hapus cakupan "${scopeItem.trim() || `0${sIdx + 1}`}"?`,
+                                    `Hapus cakupan "${scopeItem.trim() || String(sIdx + 1).padStart(2, '0')}"?`,
                                     () =>
                                       updateService({
                                         scope: active.scope.filter((_, i) => i !== sIdx),
@@ -584,6 +599,7 @@ export function PricingEditor({
   onPickMedia,
   onRequestDelete,
   showValidation = false,
+  validationFocus = null,
 }: CatalogEditorProps) {
   const categories = content.priceCategories
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -595,6 +611,34 @@ export function PricingEditor({
   const [pkgSubmitted, setPkgSubmitted] = useState(false)
   const [pkgTouched, setPkgTouched] = useState<Record<string, boolean>>({})
   const [touched, setTouched] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    if (!validationFocus || validationFocus.issue.section !== 'pricing') return
+    const { itemIndex, tab: targetTab, subItemIndex, fieldId } = validationFocus.issue
+    if (typeof itemIndex === 'number' && itemIndex >= 0 && itemIndex < categories.length) {
+      setSelectedIndex(itemIndex)
+    }
+    if (targetTab === 'info' || targetTab === 'factors' || targetTab === 'packages') {
+      setTab(targetTab)
+    }
+    if (targetTab === 'factors' && typeof subItemIndex === 'number') {
+      setEditingPkgIdx(null)
+      setEditingFactorIdx(subItemIndex)
+      setFactorSubmitted(true)
+      setFactorTouched({})
+      return focusValidationField(fieldId, 3)
+    }
+    if (targetTab === 'packages' && typeof subItemIndex === 'number') {
+      setEditingFactorIdx(null)
+      setEditingPkgIdx(subItemIndex)
+      setPkgSubmitted(true)
+      setPkgTouched({})
+      return focusValidationField(fieldId, 3)
+    }
+    setEditingFactorIdx(null)
+    setEditingPkgIdx(null)
+    return focusValidationField(fieldId)
+  }, [validationFocus, categories.length])
 
   const activeIndex = categories.length > 0 ? Math.min(selectedIndex, categories.length - 1) : 0
   const active = categories[activeIndex]
@@ -755,8 +799,8 @@ export function PricingEditor({
             activeIndex={activeIndex}
             items={categories.map((cat, idx) => ({
               key: `price-${idx}`,
-              title: cat.name || 'Kategori tanpa nama',
-              subtitle: `/harga/${cat.slug || '-'} · ${cat.packages.length} paket`,
+              title: cat.name.trim() || 'Kategori tanpa nama',
+              subtitle: `/harga/${cat.slug.trim() || '-'} · ${cat.packages.length} paket`,
             }))}
             onSelect={idx => {
               setSelectedIndex(idx)
@@ -782,7 +826,9 @@ export function PricingEditor({
                   className="np-admin-btn-danger"
                   onClick={() =>
                     onRequestDelete(
-                      `Hapus kategori harga "${active.name || active.slug}"?`,
+                      active.name.trim()
+                        ? `Hapus kategori harga "${active.name.trim()}"?`
+                        : `Hapus kategori harga tanpa nama (#${String(activeIndex + 1).padStart(2, '0')})?`,
                       () => {
                         const next = categories.filter((_, idx) => idx !== activeIndex)
                         onChange({ ...content, priceCategories: next })
@@ -1030,7 +1076,7 @@ export function PricingEditor({
                                   aria-label={`Hapus faktor ${factor.title || fIdx + 1}`}
                                   onClick={() =>
                                     onRequestDelete(
-                                      `Hapus faktor biaya "${factor.title.trim() || `0${fIdx + 1}`}"?`,
+                                      `Hapus faktor biaya "${factor.title.trim() || String(fIdx + 1).padStart(2, '0')}"?`,
                                       () => {
                                         if (editingFactorIdx === fIdx) openFactorDrawer(null)
                                         else if (editingFactorIdx !== null && editingFactorIdx > fIdx) {
@@ -1167,7 +1213,7 @@ export function PricingEditor({
                                 aria-label={`Hapus paket ${pkg.name || pkg.tier}`}
                                 onClick={() =>
                                   onRequestDelete(
-                                    `Hapus paket "${pkg.name.trim() || pkg.tier || `0${pIdx + 1}`}"?`,
+                                    `Hapus paket "${pkg.name.trim() || pkg.tier.trim() || String(pIdx + 1).padStart(2, '0')}"?`,
                                     () => {
                                       if (editingPkgIdx === pIdx) openPkgDrawer(null)
                                       else if (editingPkgIdx !== null && editingPkgIdx > pIdx) {
@@ -1198,8 +1244,8 @@ export function PricingEditor({
 
       <EditorDrawer
         isOpen={editingFactor !== null}
-        codeLabel={editingFactorIdx !== null ? `FAKTOR BIAYA · 0${editingFactorIdx + 1}` : ''}
-        title={editingFactor?.title || 'Sunting Faktor Biaya'}
+        codeLabel={editingFactorIdx !== null ? `FAKTOR BIAYA · ${String(editingFactorIdx + 1).padStart(2, '0')}` : ''}
+        title={editingFactor?.title.trim() || 'Sunting Faktor Biaya'}
         onClose={() => openFactorDrawer(null)}
         onValidate={validateFactorDrawer}
         validationMessage={factorSubmitted ? firstFieldErrorMessage(factorErrors) : null}
@@ -1283,8 +1329,8 @@ export function PricingEditor({
 
       <EditorDrawer
         isOpen={editingPkg !== null}
-        codeLabel={editingPkg ? `PAKET · ${editingPkg.tier || 'TIER'}` : ''}
-        title={editingPkg?.name || 'Sunting Paket'}
+        codeLabel={editingPkg ? `PAKET · ${editingPkg.tier.trim() || 'TIER'}` : ''}
+        title={editingPkg?.name.trim() || 'Sunting Paket'}
         onClose={() => openPkgDrawer(null)}
         onValidate={validatePkgDrawer}
         validationMessage={pkgSubmitted ? firstFieldErrorMessage(pkgErrors) : null}
@@ -1354,7 +1400,7 @@ export function PricingEditor({
                     const next = [...active.packages]
                     next[editingPkgIdx] = {
                       ...editingPkg,
-                      price: event.target.value,
+                      price: event.target.value === '' ? undefined : event.target.value,
                     }
                     updateCategory({ packages: next })
                   }}
@@ -1371,7 +1417,7 @@ export function PricingEditor({
                     const next = [...active.packages]
                     next[editingPkgIdx] = {
                       ...editingPkg,
-                      priceNote: event.target.value,
+                      priceNote: event.target.value === '' ? undefined : event.target.value,
                     }
                     updateCategory({ packages: next })
                   }}
@@ -1391,7 +1437,7 @@ export function PricingEditor({
                     const next = [...active.packages]
                     next[editingPkgIdx] = {
                       ...editingPkg,
-                      badge: event.target.value.trim() ? event.target.value : undefined,
+                      badge: event.target.value === '' ? undefined : event.target.value,
                     }
                     updateCategory({ packages: next })
                   }}
@@ -1482,6 +1528,7 @@ export function SamplesEditor({
   onPickMedia,
   onRequestDelete,
   showValidation = false,
+  validationFocus = null,
 }: CatalogEditorProps) {
   const samples = content.workSamples
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -1493,6 +1540,34 @@ export function SamplesEditor({
   const [photoSubmitted, setPhotoSubmitted] = useState(false)
   const [photoTouched, setPhotoTouched] = useState<Record<string, boolean>>({})
   const [touched, setTouched] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    if (!validationFocus || validationFocus.issue.section !== 'samples') return
+    const { itemIndex, tab: targetTab, subItemIndex, fieldId } = validationFocus.issue
+    if (typeof itemIndex === 'number' && itemIndex >= 0 && itemIndex < samples.length) {
+      setSelectedIndex(itemIndex)
+    }
+    if (targetTab === 'info' || targetTab === 'approach' || targetTab === 'gallery') {
+      setTab(targetTab)
+    }
+    if (targetTab === 'approach' && typeof subItemIndex === 'number') {
+      setEditingPhotoIdx(null)
+      setEditingDetailIdx(subItemIndex)
+      setDetailSubmitted(true)
+      setDetailTouched({})
+      return focusValidationField(fieldId, 3)
+    }
+    if (targetTab === 'gallery' && typeof subItemIndex === 'number') {
+      setEditingDetailIdx(null)
+      setEditingPhotoIdx(subItemIndex)
+      setPhotoSubmitted(true)
+      setPhotoTouched({})
+      return focusValidationField(fieldId, 3)
+    }
+    setEditingDetailIdx(null)
+    setEditingPhotoIdx(null)
+    return focusValidationField(fieldId)
+  }, [validationFocus, samples.length])
 
   const activeIndex = samples.length > 0 ? Math.min(selectedIndex, samples.length - 1) : 0
   const active = samples[activeIndex]
@@ -1654,8 +1729,8 @@ export function SamplesEditor({
             activeIndex={activeIndex}
             items={samples.map((sample, idx) => ({
               key: `sample-${idx}`,
-              title: sample.label || 'Contoh tanpa nama',
-              subtitle: `/contoh-foto-video/${sample.slug || '-'} · ${sample.gallery.length} foto`,
+              title: sample.label.trim() || 'Contoh tanpa nama',
+              subtitle: `/contoh-foto-video/${sample.slug.trim() || '-'} · ${sample.gallery.length} foto`,
             }))}
             onSelect={idx => {
               setSelectedIndex(idx)
@@ -1681,7 +1756,9 @@ export function SamplesEditor({
                   className="np-admin-btn-danger"
                   onClick={() =>
                     onRequestDelete(
-                      `Hapus kategori contoh "${active.label || active.slug}"?`,
+                      active.label.trim()
+                        ? `Hapus kategori contoh "${active.label.trim()}"?`
+                        : `Hapus kategori contoh tanpa nama (#${String(activeIndex + 1).padStart(2, '0')})?`,
                       () => {
                         const next = samples.filter((_, idx) => idx !== activeIndex)
                         onChange({ ...content, workSamples: next })
@@ -1933,7 +2010,7 @@ export function SamplesEditor({
                                   aria-label={`Hapus elemen ${detail.title || dIdx + 1}`}
                                   onClick={() =>
                                     onRequestDelete(
-                                      `Hapus elemen pendekatan "${detail.title.trim() || `0${dIdx + 1}`}"?`,
+                                      `Hapus elemen pendekatan "${detail.title.trim() || String(dIdx + 1).padStart(2, '0')}"?`,
                                       () => {
                                         if (editingDetailIdx === dIdx) openDetailDrawer(null)
                                         else if (editingDetailIdx !== null && editingDetailIdx > dIdx) {
@@ -2076,7 +2153,7 @@ export function SamplesEditor({
                                     aria-label={`Hapus foto ${gIdx + 1}`}
                                     onClick={() =>
                                       onRequestDelete(
-                                        `Hapus foto "${photo.caption.trim() || `0${gIdx + 1}`}" dari galeri?`,
+                                        `Hapus foto "${photo.caption.trim() || String(gIdx + 1).padStart(2, '0')}" dari galeri?`,
                                         () => {
                                           if (editingPhotoIdx === gIdx) openPhotoDrawer(null)
                                           else if (editingPhotoIdx !== null && editingPhotoIdx > gIdx) {
@@ -2109,8 +2186,8 @@ export function SamplesEditor({
 
       <EditorDrawer
         isOpen={editingDetail !== null}
-        codeLabel={editingDetailIdx !== null ? `PENDEKATAN · 0${editingDetailIdx + 1}` : ''}
-        title={editingDetail?.title || 'Sunting Elemen Pendekatan'}
+        codeLabel={editingDetailIdx !== null ? `PENDEKATAN · ${String(editingDetailIdx + 1).padStart(2, '0')}` : ''}
+        title={editingDetail?.title.trim() || 'Sunting Elemen Pendekatan'}
         onClose={() => openDetailDrawer(null)}
         onValidate={validateDetailDrawer}
         validationMessage={detailSubmitted ? firstFieldErrorMessage(detailErrors) : null}
@@ -2197,8 +2274,8 @@ export function SamplesEditor({
 
       <EditorDrawer
         isOpen={editingPhoto !== null}
-        codeLabel={editingPhotoIdx !== null ? `GALERI FOTO · 0${editingPhotoIdx + 1}` : ''}
-        title={editingPhoto?.caption || 'Sunting Foto Galeri'}
+        codeLabel={editingPhotoIdx !== null ? `GALERI FOTO · ${String(editingPhotoIdx + 1).padStart(2, '0')}` : ''}
+        title={editingPhoto?.caption.trim() || 'Sunting Foto Galeri'}
         onClose={() => openPhotoDrawer(null)}
         onValidate={validatePhotoDrawer}
         validationMessage={photoSubmitted ? firstFieldErrorMessage(photoErrors) : null}

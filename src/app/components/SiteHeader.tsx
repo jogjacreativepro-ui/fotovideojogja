@@ -40,10 +40,7 @@ export default function SiteHeader({
     {
       label: 'Daftar Harga',
       href: '/harga',
-      items: [
-        ...categories.map(category => ({ label: category.name, href: `/harga/${category.slug}` })),
-        { label: 'Minta penawaran', href: whatsappLink('Halo, saya ingin meminta penawaran dari North Production.', whatsappNumber) },
-      ],
+      items: categories.map(category => ({ label: category.name, href: `/harga/${category.slug}` })),
     },
     {
       label: 'Contoh foto dan video',

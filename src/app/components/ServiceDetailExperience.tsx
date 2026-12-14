@@ -181,19 +181,12 @@ export default function ServiceDetailExperience({
 
   const reduceMotion = useReducedMotion()
   const heroSectionRef = useRef<HTMLElement>(null)
-  const briefSectionRef = useRef<HTMLElement>(null)
 
   const { scrollYProgress: heroScrollProgress } = useScroll({
     target: heroSectionRef,
     offset: ['start start', 'end start'],
   })
   const heroImageY = useTransform(heroScrollProgress, [0, 1], [0, 28])
-
-  const { scrollYProgress: briefScrollProgress } = useScroll({
-    target: briefSectionRef,
-    offset: ['start end', 'end start'],
-  })
-  const briefBackdropY = useTransform(briefScrollProgress, [0, 1], [-22, 22])
 
   const matchedSampleSlug = SAMPLE_SLUG_BY_SERVICE[service.slug]
   const matchedSample = workSamples.find(sample => sample.slug === matchedSampleSlug)
@@ -223,8 +216,8 @@ export default function ServiceDetailExperience({
     if (event.pointerType !== 'mouse' || reduceMotion) return
     const bounds = event.currentTarget.getBoundingClientRect()
     if (!bounds.width || !bounds.height) return
-    const x = Math.min(96, Math.max(4, Math.round(((event.clientX - bounds.left) / bounds.width) * 100)))
-    const y = Math.min(96, Math.max(4, Math.round(((event.clientY - bounds.top) / bounds.height) * 100)))
+    const x = Math.min(100, Math.max(0, Number((((event.clientX - bounds.left) / bounds.width) * 100).toFixed(1))))
+    const y = Math.min(100, Math.max(0, Number((((event.clientY - bounds.top) / bounds.height) * 100).toFixed(1))))
     setBriefSpot({ x, y })
   }
 
@@ -371,17 +364,6 @@ export default function ServiceDetailExperience({
                   </ul>
                 </div>
               )}
-
-              <div className={styles.approachLinks}>
-                <a href={`#brief-${service.slug}`} className={styles.editorialLink}>
-                  Konsultasi layanan
-                </a>
-                {pricePath && (
-                  <Link href={pricePath} className={styles.editorialLink}>
-                    Lihat ruang lingkup harga
-                  </Link>
-                )}
-              </div>
             </motion.div>
 
             <div className={styles.approachDetails}>
@@ -484,17 +466,10 @@ export default function ServiceDetailExperience({
       </section>
 
       <section
-        ref={briefSectionRef}
         className={styles.briefSection}
         id={`brief-${service.slug}`}
         aria-labelledby="service-brief-title"
       >
-        <motion.div
-          className={styles.briefBackdropAura}
-          style={reduceMotion ? undefined : { y: briefBackdropY }}
-          aria-hidden="true"
-        />
-
         <div className={styles.briefContainer} data-scroll-reveal="off">
           <motion.div
             className={styles.briefIntro}
@@ -503,7 +478,7 @@ export default function ServiceDetailExperience({
             viewport={{ once: true, amount: 0.18 }}
             transition={{ duration: reduceMotion ? 0 : 0.55, ease: MOTION_EASE }}
           >
-            <p className={styles.lightEyebrow}>North Production · Yogyakarta</p>
+            <p className={styles.briefEyebrow}>North Production · Yogyakarta</p>
             <h2 className={styles.briefTitle} id="service-brief-title">
               {service.ctaTitle}
             </h2>

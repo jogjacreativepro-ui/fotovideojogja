@@ -964,16 +964,6 @@
   color: #111111;
 }
 
-.briefBackdropAura {
-  position: absolute;
-  inset: -40px 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 68% 58% at 84% 22%, rgba(255, 187, 110, 0.44) 0%, transparent 66%),
-    radial-gradient(ellipse 56% 52% at 14% 82%, rgba(210, 105, 30, 0.14) 0%, transparent 62%);
-}
-
 .discussionContainer {
   position: relative;
   z-index: 1;

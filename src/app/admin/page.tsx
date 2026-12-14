@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { isAdminAuthenticated } from '../../lib/admin-auth'
+import { getAdminLoginName, isAdminAuthenticated } from '../../lib/admin-auth'
 import { listPublicMediaAssetsWithStatus, readCmsContent } from '../../lib/cms-store'
 import AdminShellClient from './components/AdminShellClient'
 import './admin.css'
@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 
 export default async function AdminPage() {
   const authenticated = await isAdminAuthenticated()
+  const initialAdminName = authenticated ? getAdminLoginName() : null
   let initialContent = null
   let initialAssets: Awaited<ReturnType<typeof listPublicMediaAssetsWithStatus>>['assets'] = []
   let initialAdminWriteWarning: string | null = null
@@ -41,6 +42,7 @@ export default async function AdminPage() {
   return (
     <AdminShellClient
       initiallyAuthenticated={authenticated}
+      initialAdminName={initialAdminName}
       initialContent={initialContent}
       initialAssets={initialAssets}
       initialAdminWriteWarning={initialAdminWriteWarning}

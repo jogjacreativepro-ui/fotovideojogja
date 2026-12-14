@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import type { StudioMediaAsset } from '../../../lib/cms-types'
-import { AlertIcon, CloseIcon, PlusIcon } from './AdminIcons'
+import { AlertIcon, CheckIcon, CloseIcon, PlusIcon, TrashIcon } from './AdminIcons'
 import { useDialogA11y } from './useDialogA11y'
 
 type MediaPickerModalProps = {
@@ -10,8 +10,10 @@ type MediaPickerModalProps = {
   acceptVideo?: boolean
   currentUrl?: string
   assets: StudioMediaAsset[]
+  usedUrls: Set<string>
   onSelect: (url: string) => void
   onAssetsUpdated: (assets: StudioMediaAsset[]) => void
+  onRequestDelete: (label: string, onConfirm: () => void, confirmLabel?: string) => void
   onClose: () => void
 }
 
@@ -20,21 +22,25 @@ export default function MediaPickerModal({
   acceptVideo = false,
   currentUrl,
   assets,
+  usedUrls,
   onSelect,
   onAssetsUpdated,
+  onRequestDelete,
   onClose,
 }: MediaPickerModalProps) {
   const [search, setSearch] = useState('')
   const [kindFilter, setKindFilter] = useState<'all' | 'image' | 'video'>('all')
   const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [deletingUrl, setDeletingUrl] = useState<string | null>(null)
+  const [actionFeedback, setActionFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!isOpen) return
-    setUploadError(null)
+    setActionFeedback(null)
+    setDeletingUrl(null)
     if (!acceptVideo) {
       setKindFilter('all')
     }
@@ -66,7 +72,7 @@ export default function MediaPickerModal({
     if (!file) return
 
     setUploading(true)
-    setUploadError(null)
+    setActionFeedback(null)
 
     try {
       const formData = new FormData()
@@ -82,7 +88,7 @@ export default function MediaPickerModal({
       }
 
       if (!response.ok || !payload.url) {
-        setUploadError(payload.error || 'Gagal mengunggah file media.')
+        setActionFeedback({ kind: 'error', message: payload.error || 'Gagal mengunggah file media.' })
         setUploading(false)
         return
       }
@@ -93,13 +99,71 @@ export default function MediaPickerModal({
       onSelect(payload.url)
       onClose()
     } catch {
-      setUploadError('Terjadi gangguan jaringan saat mengunggah media.')
+      setActionFeedback({ kind: 'error', message: 'Terjadi gangguan jaringan saat mengunggah media.' })
     } finally {
       setUploading(false)
       if (fileInputRef.current) {
         fileInputRef.current.value = ''
       }
     }
+  }
+
+  async function performAssetDelete(asset: StudioMediaAsset) {
+    setDeletingUrl(asset.url)
+    setActionFeedback(null)
+
+    try {
+      const response = await fetch('/api/admin/upload', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: asset.url,
+          folder: asset.folder,
+          name: asset.name,
+        }),
+      })
+      const payload = (await response.json()) as {
+        ok?: boolean
+        assets?: StudioMediaAsset[]
+        error?: string
+      }
+
+      if (!response.ok || !payload.ok) {
+        setActionFeedback({
+          kind: 'error',
+          message: payload.error || 'Gagal menghapus file media.',
+        })
+        return
+      }
+
+      if (payload.assets) {
+        onAssetsUpdated(payload.assets)
+      }
+      setActionFeedback({
+        kind: 'success',
+        message: `File "${asset.name}" berhasil dihapus dari Supabase Storage.`,
+      })
+      window.requestAnimationFrame(() => {
+        closeBtnRef.current?.focus()
+      })
+    } catch {
+      setActionFeedback({
+        kind: 'error',
+        message: 'Terjadi gangguan jaringan saat menghapus media.',
+      })
+    } finally {
+      setDeletingUrl(null)
+    }
+  }
+
+  function requestAssetDelete(asset: StudioMediaAsset) {
+    onRequestDelete(
+      `Hapus permanen file media "${asset.name}" dari Supabase Storage? Tindakan ini tidak dapat dibatalkan.`,
+      () => {
+        void performAssetDelete(asset)
+      },
+      'Hapus File',
+    )
   }
 
   return (
@@ -203,10 +267,13 @@ export default function MediaPickerModal({
             Format didukung: {acceptVideo ? 'PNG, JPG, WEBP, AVIF, MP4, WEBM' : 'PNG, JPG, WEBP, AVIF'} · Maks. 15 MB · Menampilkan {filtered.length} dari {assets.length} file.
           </p>
 
-          {uploadError && (
-            <div className="np-admin-alert" role="alert">
-              <AlertIcon />
-              <span>{uploadError}</span>
+          {actionFeedback && (
+            <div
+              className={`np-admin-alert${actionFeedback.kind === 'success' ? ' is-success' : ''}`}
+              role={actionFeedback.kind === 'error' ? 'alert' : 'status'}
+            >
+              {actionFeedback.kind === 'success' ? <CheckIcon /> : <AlertIcon />}
+              <span>{actionFeedback.message}</span>
             </div>
           )}
 
@@ -235,32 +302,72 @@ export default function MediaPickerModal({
             <div className="np-admin-asset-grid">
               {filtered.map(asset => {
                 const isSelected = currentUrl === asset.url
+                const isInUse = isSelected || usedUrls.has(asset.url)
+                const canDelete = Boolean(asset.deletable)
+                const isDeletingThis = deletingUrl === asset.url
                 return (
-                  <button
-                    type="button"
+                  <article
                     key={asset.url}
                     className={`np-admin-asset-card${isSelected ? ' is-selected' : ''}`}
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      onSelect(asset.url)
-                      onClose()
-                    }}
                   >
-                    <div className="np-admin-asset-preview">
-                      {asset.kind === 'video' ? (
-                        <video src={asset.url} muted playsInline preload="metadata" aria-label={asset.name} />
-                      ) : (
-                        <img src={asset.url} alt={asset.name} width={300} height={225} loading="lazy" />
-                      )}
-                      {isSelected && <span className="np-admin-asset-selected-tag">Dipilih</span>}
-                    </div>
-                    <div className="np-admin-asset-meta">
-                      <strong>{asset.name}</strong>
-                      <span>
-                        {asset.folder} · {asset.kind === 'video' ? 'Video' : 'Foto'}
-                      </span>
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      className="np-admin-asset-select"
+                      aria-pressed={isSelected}
+                      disabled={isDeletingThis}
+                      onClick={() => {
+                        onSelect(asset.url)
+                        onClose()
+                      }}
+                    >
+                      <div className="np-admin-asset-preview">
+                        {asset.kind === 'video' ? (
+                          <video src={asset.url} muted playsInline preload="metadata" aria-label={asset.name} />
+                        ) : (
+                          <img src={asset.url} alt={asset.name} width={300} height={225} loading="lazy" />
+                        )}
+                        {isSelected && <span className="np-admin-asset-selected-tag">Dipilih</span>}
+                        {!isSelected && canDelete && isInUse && (
+                          <span className="np-admin-asset-status-tag">Dipakai</span>
+                        )}
+                      </div>
+                      <div className="np-admin-asset-meta">
+                        <strong>{asset.name}</strong>
+                        <span>
+                          {asset.folder} · {asset.kind === 'video' ? 'Video' : 'Foto'}
+                        </span>
+                      </div>
+                    </button>
+                    {canDelete && (
+                      <div className="np-admin-asset-footer">
+                        <button
+                          type="button"
+                          className="np-admin-asset-delete"
+                          disabled={isInUse || deletingUrl !== null}
+                          title={
+                            isInUse
+                              ? 'Media sedang digunakan pada konten dan tidak dapat dihapus.'
+                              : `Hapus ${asset.name} dari Supabase Storage`
+                          }
+                          aria-label={
+                            isInUse
+                              ? `${asset.name} sedang digunakan`
+                              : `Hapus file media ${asset.name}`
+                          }
+                          onClick={() => requestAssetDelete(asset)}
+                        >
+                          <TrashIcon />
+                          <span>
+                            {isDeletingThis
+                              ? 'Menghapus...'
+                              : isInUse
+                                ? 'Sedang dipakai'
+                                : 'Hapus'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </article>
                 )
               })}
             </div>

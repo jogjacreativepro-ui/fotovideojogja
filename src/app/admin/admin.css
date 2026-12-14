@@ -94,11 +94,18 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   color: var(--adm-white);
   font-family: 'Space Grotesk', sans-serif;
   font-weight: 700;
   font-size: 13px;
+  line-height: 1.25;
   letter-spacing: 0.08em;
+}
+
+.np-admin-brand-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .np-admin-brand-logo {
@@ -238,6 +245,7 @@
   font-family: 'DM Sans', Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5;
+  scroll-margin-top: 96px;
   transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -1856,7 +1864,6 @@
   border-radius: 10px;
   overflow: hidden;
   background: var(--adm-white);
-  text-align: left;
   display: flex;
   flex-direction: column;
   transition: border-color 0.15s ease, transform 0.12s ease;
@@ -1870,6 +1877,16 @@
 .np-admin-asset-card.is-selected {
   border-color: var(--adm-amber-action);
   box-shadow: 0 0 0 2px var(--adm-amber-ring);
+}
+
+.np-admin-asset-select {
+  width: 100%;
+  flex: 1 1 auto;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  color: inherit;
 }
 
 .np-admin-asset-preview {
@@ -1900,6 +1917,19 @@
   font-weight: 700;
 }
 
+.np-admin-asset-status-tag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--adm-warn-bg);
+  color: var(--adm-warn-fg);
+  border: 1px solid var(--adm-warn-border);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .np-admin-asset-meta {
   padding: 10px;
   display: flex;
@@ -1916,6 +1946,38 @@
 
 .np-admin-asset-meta span {
   font-size: 11px;
+  color: var(--adm-muted);
+}
+
+.np-admin-asset-footer {
+  padding: 0 10px 10px;
+  display: flex;
+}
+
+.np-admin-asset-delete {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--adm-danger-border);
+  background: var(--adm-danger-bg);
+  color: var(--adm-danger-fg);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.np-admin-asset-delete:hover:not(:disabled) {
+  background: #FEE2E2;
+}
+
+.np-admin-asset-delete:disabled {
+  border-color: var(--adm-hairline);
+  background: var(--adm-surface-subtle);
   color: var(--adm-muted);
 }
 

@@ -17,9 +17,14 @@ import type {
 } from './cms-types'
 import { createAdminSupabaseClient } from './supabase/admin'
 import { getSupabaseAdminConfigStatus, hasSupabaseConfig } from './supabase/config'
-import { STUDIO_MEDIA_BUCKET, STUDIO_MEDIA_FOLDERS } from './supabase/media'
+import { STUDIO_MEDIA_BUCKET, STUDIO_MEDIA_FOLDERS, studioMediaUrl } from './supabase/media'
 import { createPublicSupabaseClient } from './supabase/public'
-import { normalizeCmsContentForSave, validateCmsContentPayload } from './cms-validation'
+import {
+  collectCmsMediaUrls,
+  normalizeCmsContentForSave,
+  validateCmsContentPayload,
+  type CmsValidationIssue,
+} from './cms-validation'
 
 export { STUDIO_MEDIA_BUCKET }
 const PUBLIC_DIR = path.join(process.cwd(), 'public')
@@ -28,9 +33,12 @@ const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif'])
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm'])
 
 export class CmsValidationError extends Error {
-  constructor(message: string) {
+  issues: CmsValidationIssue[]
+
+  constructor(message: string, issues: CmsValidationIssue[] = []) {
     super(message)
     this.name = 'CmsValidationError'
+    this.issues = issues
   }
 }
 
@@ -38,6 +46,16 @@ export class CmsAdminAuthError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'CmsAdminAuthError'
+  }
+}
+
+export class CmsMediaDeleteError extends Error {
+  status: number
+
+  constructor(message: string, status = 400) {
+    super(message)
+    this.name = 'CmsMediaDeleteError'
+    this.status = status
   }
 }
 
@@ -66,7 +84,7 @@ function validateCmsContent(content: CmsContent): CmsContent {
   const normalized = normalizeCmsContentForSave(safeContent)
   const issues = validateCmsContentPayload(normalized)
   if (issues.length > 0) {
-    throw new CmsValidationError(issues[0].message)
+    throw new CmsValidationError(issues[0].message, issues)
   }
   return normalized
 }
@@ -208,15 +226,26 @@ export async function readCmsContent(options?: { strict?: boolean }): Promise<Cm
 
     return {
       updatedAt: typeof settingsRes.data.updated_at === 'string' ? settingsRes.data.updated_at : base.updatedAt,
-      contact: { ...base.contact, ...contact },
+      contact: {
+        ...base.contact,
+        ...contact,
+        locationLabel: contact.locationLabel?.trim() ? contact.locationLabel : base.contact.locationLabel,
+        logoUrl: contact.logoUrl?.trim() ? contact.logoUrl : base.contact.logoUrl,
+      },
       hero: {
         ...mergedHero,
         titleLead: mergedHero.titleLead.trimEnd(),
+        backgroundImage: mergedHero.backgroundImage?.trim()
+          ? mergedHero.backgroundImage
+          : base.hero.backgroundImage,
       },
       about: { ...base.about, ...about },
       ctaBand: {
         ...mergedCtaBand,
         headingPrefix: mergedCtaBand.headingPrefix.trimEnd(),
+        backgroundImage: mergedCtaBand.backgroundImage?.trim()
+          ? mergedCtaBand.backgroundImage
+          : base.ctaBand.backgroundImage,
       },
       works,
       services,
@@ -400,6 +429,50 @@ export async function resetCmsContent(): Promise<CmsContent> {
   return writeCmsContent(cloneDefaults())
 }
 
+const PROTECTED_DEFAULT_MEDIA_URLS = collectCmsMediaUrls(defaultCmsContent)
+
+export function isProtectedStudioAssetUrl(url: string): boolean {
+  return PROTECTED_DEFAULT_MEDIA_URLS.has(url.trim())
+}
+
+export function resolveStudioStorageObjectPath(input: {
+  url?: unknown
+  folder?: unknown
+  name?: unknown
+}): string | null {
+  let rawPath = ''
+  if (typeof input.folder === 'string' && typeof input.name === 'string') {
+    rawPath = `${input.folder.trim()}/${input.name.trim()}`
+  } else if (typeof input.url === 'string') {
+    const marker = `/storage/v1/object/public/${STUDIO_MEDIA_BUCKET}/`
+    const idx = input.url.indexOf(marker)
+    if (idx === -1) return null
+    const tail = input.url.slice(idx + marker.length).split('?')[0].split('#')[0]
+    try {
+      rawPath = decodeURIComponent(tail)
+    } catch {
+      return null
+    }
+  }
+
+  const normalized = rawPath.replace(/^\/+/, '').trim()
+  const parts = normalized.split('/')
+  if (parts.length !== 2) return null
+
+  const [folder, fileName] = parts
+  if (!(STUDIO_MEDIA_FOLDERS as readonly string[]).includes(folder)) return null
+  if (!fileName || fileName.startsWith('.') || fileName.includes('..') || fileName.includes('\\')) {
+    return null
+  }
+
+  const ext = path.extname(fileName).toLowerCase()
+  if (!IMAGE_EXTENSIONS.has(ext) && !VIDEO_EXTENSIONS.has(ext)) {
+    return null
+  }
+
+  return `${folder}/${fileName}`
+}
+
 async function listLocalStaticAssets(): Promise<StudioMediaAsset[]> {
   const assets: StudioMediaAsset[] = []
 
@@ -421,6 +494,8 @@ async function listLocalStaticAssets(): Promise<StudioMediaAsset[]> {
             name: entry.name,
             folder: relativePrefix || 'root',
             kind: isVideo ? 'video' : 'image',
+            source: 'local',
+            deletable: false,
           })
         }
       }
@@ -487,11 +562,16 @@ async function listSupabaseStorageAssetsWithStatus(): Promise<{
         if (seenUrls.has(publicUrl)) continue
         seenUrls.add(publicUrl)
 
+        const protectedAsset =
+          isProtectedStudioAssetUrl(publicUrl) || isProtectedStudioAssetUrl(studioMediaUrl(objectPath))
+
         uploaded.push({
           url: publicUrl,
           name: item.name,
           folder,
           kind: isVideo ? 'video' : 'image',
+          source: 'supabase',
+          deletable: !protectedAsset,
         })
       }
     }
@@ -500,6 +580,43 @@ async function listSupabaseStorageAssetsWithStatus(): Promise<{
   } catch {
     return { assets: [], adminWriteWarning: null }
   }
+}
+
+export async function deleteSupabaseStorageAsset(objectPath: string): Promise<StudioMediaAsset[]> {
+  const supabase = createAdminSupabaseClient()
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from(STUDIO_MEDIA_BUCKET).getPublicUrl(objectPath)
+  const canonicalUrl = studioMediaUrl(objectPath)
+
+  if (isProtectedStudioAssetUrl(publicUrl) || isProtectedStudioAssetUrl(canonicalUrl)) {
+    throw new CmsMediaDeleteError('Aset bawaan studio tidak dapat dihapus.', 409)
+  }
+
+  const savedContent = await readCmsContent({ strict: true })
+  const usedUrls = collectCmsMediaUrls(savedContent)
+  if (usedUrls.has(publicUrl) || usedUrls.has(canonicalUrl)) {
+    throw new CmsMediaDeleteError(
+      'File media masih digunakan di konten yang tersimpan. Ganti penggunaannya lalu simpan perubahan sebelum menghapus file.',
+      409,
+    )
+  }
+
+  const { data, error } = await supabase.storage.from(STUDIO_MEDIA_BUCKET).remove([objectPath])
+  if (error) {
+    if (/invalid api key|jwt|unauthorized/i.test(error.message)) {
+      throw new CmsAdminAuthError(
+        `Gagal menghapus dari Supabase Storage: ${error.message}. Periksa SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY di file .env server.`,
+      )
+    }
+    throw new CmsMediaDeleteError(`Gagal menghapus file dari Supabase Storage: ${error.message}`, 500)
+  }
+
+  if (!data || data.length === 0) {
+    throw new CmsMediaDeleteError('File media tidak ditemukan di Supabase Storage.', 404)
+  }
+
+  return listPublicMediaAssets()
 }
 
 export async function listPublicMediaAssetsWithStatus(): Promise<{

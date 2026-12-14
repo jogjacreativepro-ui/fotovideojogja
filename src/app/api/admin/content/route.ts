@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
-import { isAdminAuthenticated } from '../../../../lib/admin-auth'
+import { getAdminLoginName, isAdminAuthenticated } from '../../../../lib/admin-auth'
 import {
   CmsAdminAuthError,
   CmsValidationError,
@@ -33,6 +33,7 @@ export async function GET() {
     ])
 
     return NextResponse.json({
+      adminName: getAdminLoginName(),
       content,
       assets: mediaResult.assets,
       adminWriteWarning: mediaResult.adminWriteWarning,
@@ -59,8 +60,14 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as { content?: CmsContent }
-    if (!body?.content || typeof body.content !== 'object') {
+    let body: { content?: CmsContent }
+    try {
+      body = (await request.json()) as { content?: CmsContent }
+    } catch {
+      return NextResponse.json({ error: 'Format JSON tidak valid.' }, { status: 400 })
+    }
+
+    if (!body?.content || typeof body.content !== 'object' || Array.isArray(body.content)) {
       return NextResponse.json({ error: 'Format data konten tidak valid.' }, { status: 400 })
     }
 
@@ -69,7 +76,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ ok: true, content: saved })
   } catch (error) {
     if (error instanceof CmsValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 })
+      return NextResponse.json({ error: error.message, issues: error.issues }, { status: 422 })
     }
     if (error instanceof CmsAdminAuthError) {
       return NextResponse.json({ error: error.message }, { status: 503 })

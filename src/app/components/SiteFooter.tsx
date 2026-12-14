@@ -20,16 +20,18 @@ export default function SiteFooter({ services = productionServices, contact }: S
       <div className="np-footer-waves" aria-hidden="true">
         <GradientWaves
           className="np-footer-waves-canvas"
-          horizonColor="#3A2E25"
-          waveColor="#1B1B1B"
-          crestColor="#EA9247"
+          horizonColor="#6E3212"
+          waveColor="#471E09"
+          crestColor="#E89A4E"
           backgroundColor="transparent"
-          speed={0.16}
-          amplitude={2.1}
+          speed={0.18}
+          amplitude={2.2}
           waveScale={0.58}
           turbulence={14}
+          sheen={0.14}
+          brightness={0.95}
           quality="medium"
-          opacity={0.55}
+          opacity={0.78}
           intro
           mouseInteraction
         />

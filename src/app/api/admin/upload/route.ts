@@ -1,7 +1,14 @@
 import path from 'node:path'
 import { NextResponse } from 'next/server'
 import { isAdminAuthenticated } from '../../../../lib/admin-auth'
-import { listPublicMediaAssets, STUDIO_MEDIA_BUCKET } from '../../../../lib/cms-store'
+import {
+  CmsAdminAuthError,
+  CmsMediaDeleteError,
+  deleteSupabaseStorageAsset,
+  listPublicMediaAssets,
+  resolveStudioStorageObjectPath,
+  STUDIO_MEDIA_BUCKET,
+} from '../../../../lib/cms-store'
 import { createAdminSupabaseClient } from '../../../../lib/supabase/admin'
 import { getSupabaseAdminConfigStatus } from '../../../../lib/supabase/config'
 
@@ -105,5 +112,50 @@ export async function POST(request: Request) {
       { error: message },
       { status: 500 },
     )
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: 'Sesi admin belum aktif.' }, { status: 401 })
+  }
+
+  const adminConfigStatus = getSupabaseAdminConfigStatus()
+  if (!adminConfigStatus.ok) {
+    return NextResponse.json(
+      {
+        error: adminConfigStatus.message,
+      },
+      { status: 503 },
+    )
+  }
+
+  try {
+    let body: { url?: unknown; folder?: unknown; name?: unknown }
+    try {
+      body = (await request.json()) as { url?: unknown; folder?: unknown; name?: unknown }
+    } catch {
+      return NextResponse.json({ error: 'Format permintaan hapus media tidak valid.' }, { status: 400 })
+    }
+
+    const objectPath = resolveStudioStorageObjectPath(body ?? {})
+    if (!objectPath) {
+      return NextResponse.json(
+        { error: 'Lokasi file media tidak valid atau tidak dapat dihapus.' },
+        { status: 400 },
+      )
+    }
+
+    const assets = await deleteSupabaseStorageAsset(objectPath)
+    return NextResponse.json({ ok: true, assets })
+  } catch (error) {
+    if (error instanceof CmsMediaDeleteError) {
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+    if (error instanceof CmsAdminAuthError) {
+      return NextResponse.json({ error: error.message }, { status: 503 })
+    }
+    const message = error instanceof Error && error.message ? error.message : 'Gagal menghapus file media.'
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

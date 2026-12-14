@@ -7,6 +7,7 @@ import AdminWorkspace from './AdminWorkspace'
 
 type AdminShellClientProps = {
   initiallyAuthenticated: boolean
+  initialAdminName?: string | null
   initialContent: CmsContent | null
   initialAssets: StudioMediaAsset[]
   initialAdminWriteWarning?: string | null
@@ -14,22 +15,37 @@ type AdminShellClientProps = {
 
 export default function AdminShellClient({
   initiallyAuthenticated,
+  initialAdminName = null,
   initialContent,
   initialAssets,
   initialAdminWriteWarning = null,
 }: AdminShellClientProps) {
   const [authenticated, setAuthenticated] = useState(initiallyAuthenticated)
+  const [adminName, setAdminName] = useState<string | null>(initialAdminName)
+  const [useFreshFetch, setUseFreshFetch] = useState(false)
 
   if (!authenticated) {
-    return <AdminLogin onSuccess={() => setAuthenticated(true)} />
+    return (
+      <AdminLogin
+        onSuccess={loggedInName => {
+          if (loggedInName) setAdminName(loggedInName)
+          setAuthenticated(true)
+        }}
+      />
+    )
   }
 
   return (
     <AdminWorkspace
-      initialContent={initialContent}
-      initialAssets={initialAssets}
-      initialAdminWriteWarning={initialAdminWriteWarning}
-      onLoggedOut={() => setAuthenticated(false)}
+      initialAdminName={adminName}
+      initialContent={useFreshFetch ? null : initialContent}
+      initialAssets={useFreshFetch ? [] : initialAssets}
+      initialAdminWriteWarning={useFreshFetch ? null : initialAdminWriteWarning}
+      onLoggedOut={() => {
+        setUseFreshFetch(true)
+        setAdminName(null)
+        setAuthenticated(false)
+      }}
     />
   )
 }

@@ -688,7 +688,7 @@ a      { text-decoration: none; color: inherit; cursor: pointer; }
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(17, 17, 17, .68) 0%, rgba(17, 17, 17, .42) 52%, rgba(17, 17, 17, .56) 100%);
+  background: linear-gradient(180deg, rgba(17, 17, 17, .46) 0%, rgba(17, 17, 17, .24) 52%, rgba(17, 17, 17, .38) 100%);
   pointer-events: none;
 }
 .np-footer-waves-canvas {
@@ -727,7 +727,7 @@ a      { text-decoration: none; color: inherit; cursor: pointer; }
   letter-spacing: .04em; white-space: nowrap;
 }
 .np-footer-brand-sub {
-  color: #B8B8B5; font: 600 10.5px/1.2 'DM Sans', sans-serif; letter-spacing: .16em; text-transform: uppercase;
+  color: #D6D6D3; font: 600 10.5px/1.2 'DM Sans', sans-serif; letter-spacing: .16em; text-transform: uppercase;
 }
 .np-footer-tagline {
   max-width: 38ch;
@@ -6857,7 +6857,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
 .np-footer-scene { background: var(--espresso); color: #FFFFFF; }
 .np-footer-scene { background-image: none; }
 .np-footer-topline { color: #FFFFFF; }
-.np-footer-col-title { color: #B8B8B5; }
+.np-footer-col-title { color: #D6D6D3; }
 .np-footer-col a:not(.np-footer-social-item) { color: #F5F5F4; }
 .np-footer-col a:not(.np-footer-social-item):hover { color: #FFBB6E; }
 .reference-page { --reference-accent: var(--warm-stone); }
