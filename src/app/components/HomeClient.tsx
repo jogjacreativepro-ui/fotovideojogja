@@ -63,6 +63,8 @@ export default function HomeClient({ content }: HomeClientProps) {
   const footerRevealOpacity = useTransform(ctaScrollProgress, [0.42, 0.82], [0.55, 1])
   const [isSocialPaused, setIsSocialPaused] = useState(false)
   const [activeAboutPrinciple, setActiveAboutPrinciple] = useState<number | null>(null)
+  const [activeServiceSlug, setActiveServiceSlug] = useState<string | null>(null)
+  const lastServicePointerTypeRef = useRef<string>('')
 
   const services = content.services.map((service, index) => ({
     num: String(index + 1).padStart(2, '0'),
@@ -147,6 +149,16 @@ export default function HomeClient({ content }: HomeClientProps) {
       videos.forEach((video) => video.pause())
     }
   }, [rm])
+
+  useEffect(() => {
+    if (!activeServiceSlug) return
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('#layanan .np-svc-card')) return
+      setActiveServiceSlug(null)
+    }
+    document.addEventListener('pointerdown', handlePointerDownOutside)
+    return () => document.removeEventListener('pointerdown', handlePointerDownOutside)
+  }, [activeServiceSlug])
 
   const heroFade = {
     initial: { opacity: 0, y: 32 },
@@ -242,7 +254,25 @@ export default function HomeClient({ content }: HomeClientProps) {
 
           <div className="np-services-grid">
             {services.map(svc => (
-              <Link className="np-svc-card" href={`/layanan/${svc.slug}`} key={svc.slug}>
+              <Link
+                className={`np-svc-card${activeServiceSlug === svc.slug ? ' is-active' : ''}`}
+                href={`/layanan/${svc.slug}`}
+                key={svc.slug}
+                onPointerDown={(event) => {
+                  lastServicePointerTypeRef.current = event.pointerType
+                }}
+                onClick={(event) => {
+                  const pointerType = lastServicePointerTypeRef.current
+                  lastServicePointerTypeRef.current = ''
+                  const isTouchTap =
+                    pointerType === 'touch' ||
+                    (pointerType === '' && window.matchMedia('(hover: none), (pointer: coarse)').matches)
+                  if (isTouchTap && activeServiceSlug !== svc.slug) {
+                    event.preventDefault()
+                    setActiveServiceSlug(svc.slug)
+                  }
+                }}
+              >
                 <div className="np-svc-visual">
                   <img
                     className="np-svc-photo"

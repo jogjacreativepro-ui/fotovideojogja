@@ -3532,7 +3532,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   max-width: 1600px;
   margin-inline: auto;
   margin-block: auto;
-  padding: clamp(28px, 4.2svh, 52px) clamp(200px, 29vw, 460px) clamp(32px, 4.8svh, 60px) var(--px);
+  padding: clamp(28px, 4.2svh, 52px) clamp(140px, 18vw, 260px) clamp(32px, 4.8svh, 60px) var(--px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3555,9 +3555,9 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   width: 100%;
   max-width: 100%;
   font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(3.6rem, min(9.8vw, 16svh), 10.2rem);
+  font-size: clamp(4.2rem, min(11.6vw, 19svh), 12.2rem);
   font-weight: 700;
-  line-height: .94;
+  line-height: .92;
   letter-spacing: -.06em;
   text-align: left;
   white-space: normal;
@@ -3608,7 +3608,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
 
 @media (max-width: 1280px) {
   .np-hero-body {
-    padding-right: clamp(140px, 25vw, 340px);
+    padding-right: clamp(100px, 16vw, 230px);
   }
 }
 
@@ -3620,7 +3620,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
     margin-bottom: 12px;
   }
   .np-hero-title {
-    font-size: clamp(3.2rem, min(9.2vw, 14.5svh), 7.2rem);
+    font-size: clamp(3.8rem, min(10.8vw, 17.5svh), 8.8rem);
   }
   .np-hero-bottom {
     gap: 14px;
@@ -3630,7 +3630,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
 
 @media (max-width: 1080px) {
   .np-hero-body {
-    padding-right: clamp(var(--px), 16vw, 220px);
+    padding-right: clamp(var(--px), 10vw, 140px);
   }
 }
 
@@ -3652,8 +3652,8 @@ body { background: var(--cinema-950); color: #FFFFFF; }
     text-align: left;
   }
   .np-hero-title {
-    font-size: clamp(3.4rem, 11.8vw, 6.2rem);
-    line-height: .94;
+    font-size: clamp(3.8rem, 13.4vw, 7.2rem);
+    line-height: .92;
     letter-spacing: -.055em;
     text-align: left;
   }
@@ -3683,9 +3683,9 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   }
   .np-hero-title {
     max-width: 100%;
-    font-size: clamp(2.85rem, 13.4vw, 4.35rem);
+    font-size: clamp(3.15rem, 14.6vw, 5.1rem);
     letter-spacing: -.05em;
-    line-height: .94;
+    line-height: .92;
     white-space: normal;
     text-wrap: balance;
   }
@@ -3717,7 +3717,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
 
 @media (max-width: 380px) {
   .np-hero-title {
-    font-size: clamp(2.4rem, 12.4vw, 3.15rem);
+    font-size: clamp(2.65rem, 13.8vw, 3.45rem);
   }
 }
 
@@ -3729,7 +3729,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
     margin-bottom: 8px;
   }
   .np-hero-title {
-    font-size: clamp(2.2rem, 9svh, 3.2rem);
+    font-size: clamp(2.5rem, 10.5svh, 3.8rem);
   }
   .np-hero-bottom {
     gap: 12px;
@@ -7334,7 +7334,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
 #layanan .np-svc-card {
   position: relative;
   display: block;
-  height: clamp(270px, 30vw, 350px);
+  height: clamp(286px, 30vw, 350px);
   overflow: hidden;
   border-radius: 16px;
   background: #FFFFFF;
@@ -7481,6 +7481,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   object-position: center 30%;
 }
 
+#layanan .np-svc-card.is-active .np-svc-visual,
 #layanan .np-svc-card:focus-visible .np-svc-visual {
   top: auto;
   bottom: 0;
@@ -7488,11 +7489,17 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   border-radius: 0 0 16px 16px;
 }
 
+#layanan .np-svc-card.is-active .np-svc-name,
 #layanan .np-svc-card:focus-visible .np-svc-name { transform: translateY(-22px) scale(.72); }
+#layanan .np-svc-card.is-active .np-svc-num,
+#layanan .np-svc-card.is-active .np-svc-photo,
+#layanan .np-svc-card.is-active .np-svc-visual::after,
 #layanan .np-svc-card:focus-visible .np-svc-num,
 #layanan .np-svc-card:focus-visible .np-svc-photo,
 #layanan .np-svc-card:focus-visible .np-svc-visual::after { opacity: 0; }
+#layanan .np-svc-card.is-active .np-svc-photo,
 #layanan .np-svc-card:focus-visible .np-svc-photo { transform: scale(.94); }
+#layanan .np-svc-card.is-active .np-svc-detail-icon,
 #layanan .np-svc-card:focus-visible .np-svc-detail-icon { opacity: 1; transform: scale(1); }
 
 @media (hover: hover) and (pointer: fine) {
@@ -7515,7 +7522,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   #layanan .np-services-grid { grid-template-columns: minmax(0, 1fr); }
 
   #layanan .np-svc-card {
-    height: clamp(228px, 56vw, 290px);
+    height: clamp(256px, 62vw, 300px);
   }
 
   #layanan .np-svc-meta {
@@ -7557,12 +7564,22 @@ body { background: var(--cinema-950); color: #FFFFFF; }
     transform: translateY(-22px);
   }
 
-  #layanan .np-svc-card:focus-visible .np-svc-visual,
+  #layanan .np-svc-card.is-active .np-svc-visual,
+  #layanan .np-svc-card:focus-visible .np-svc-visual {
+    height: 64px;
+  }
+
+  #layanan .np-svc-card.is-active .np-svc-name,
+  #layanan .np-svc-card:focus-visible .np-svc-name {
+    transform: translateY(-18px) scale(.72);
+  }
+}
+
+@media (max-width: 679px) and (hover: hover) and (pointer: fine) {
   #layanan .np-svc-card:hover .np-svc-visual {
     height: 64px;
   }
 
-  #layanan .np-svc-card:focus-visible .np-svc-name,
   #layanan .np-svc-card:hover .np-svc-name {
     transform: translateY(-18px) scale(.72);
   }
@@ -7576,6 +7593,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   #layanan .np-svc-visual::after,
   #layanan .np-svc-detail-icon { transition: none; }
 
+  #layanan .np-svc-card.is-active .np-svc-name,
   #layanan .np-svc-card:hover .np-svc-name,
   #layanan .np-svc-card:focus-visible .np-svc-name { transform: translateY(-22px) scale(.68); }
 }
@@ -7751,6 +7769,7 @@ body { background: var(--cinema-950); color: #FFFFFF; }
   color: #FFFFFF;
 }
 
+#layanan .np-svc-card.is-active .np-svc-visual,
 #layanan .np-svc-card:hover .np-svc-visual,
 #layanan .np-svc-card:focus-visible .np-svc-visual {
   border-top-color: rgba(255, 187, 110, .32);
@@ -8052,93 +8071,6 @@ body { background: var(--cinema-950); color: #FFFFFF; }
 @media (max-width: 600px) {
   #layanan .np-services-header .np-section-title {
     font-size: clamp(2.35rem, 10.5vw, 4rem);
-  }
-}
-
-@media (hover: none), (max-width: 900px) {
-  #layanan .np-svc-card {
-    height: auto;
-    display: flex;
-    flex-direction: column;
-  }
-  #layanan .np-svc-visual {
-    position: relative;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    left: auto;
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-height: 0;
-    aspect-ratio: 16 / 10;
-    flex: 0 0 auto;
-    align-items: flex-start;
-    justify-content: flex-end;
-    padding: 20px;
-    border-top: 0;
-    border-radius: 16px 16px 0 0;
-  }
-  #layanan .np-svc-num {
-    top: 18px;
-    left: 20px;
-  }
-  #layanan .np-svc-name {
-    max-width: 24ch;
-    font-size: clamp(1.35rem, 3.8vw, 1.9rem);
-    transform: none;
-  }
-  #layanan .np-svc-meta {
-    position: relative;
-    inset: auto;
-    flex: 1 1 auto;
-    align-items: flex-start;
-    justify-content: space-between;
-    text-align: left;
-    gap: 14px;
-    min-height: 0;
-    padding: 18px 20px 20px;
-  }
-  #layanan .np-svc-detail {
-    align-items: flex-start;
-    text-align: left;
-    gap: 0;
-    max-height: none;
-  }
-  #layanan .np-svc-detail-icon {
-    display: none;
-  }
-  #layanan .np-svc-detail p {
-    max-width: none;
-    font-size: 14px;
-    line-height: 1.56;
-  }
-  #layanan .np-svc-action {
-    width: 100%;
-    margin: 0;
-    padding-top: 12px;
-    text-align: left;
-  }
-  #layanan .np-svc-card:hover .np-svc-visual,
-  #layanan .np-svc-card:focus-visible .np-svc-visual {
-    height: auto;
-    border-radius: 16px 16px 0 0;
-  }
-  #layanan .np-svc-card:hover .np-svc-name,
-  #layanan .np-svc-card:focus-visible .np-svc-name {
-    transform: none;
-  }
-  #layanan .np-svc-card:hover .np-svc-num,
-  #layanan .np-svc-card:hover .np-svc-photo,
-  #layanan .np-svc-card:hover .np-svc-visual::after,
-  #layanan .np-svc-card:focus-visible .np-svc-num,
-  #layanan .np-svc-card:focus-visible .np-svc-photo,
-  #layanan .np-svc-card:focus-visible .np-svc-visual::after {
-    opacity: 1;
-  }
-  #layanan .np-svc-card:hover .np-svc-photo,
-  #layanan .np-svc-card:focus-visible .np-svc-photo {
-    transform: none;
   }
 }
 
