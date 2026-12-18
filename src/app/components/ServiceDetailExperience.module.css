@@ -914,6 +914,18 @@
 
 /* Tablet & Small Laptop Reflow */
 @media (max-width: 1024px) {
+  .heroSection {
+    padding-top: clamp(114px, 13vw, 136px);
+  }
+
+  .heroSection h1.heroTitle {
+    max-width: 16ch;
+  }
+
+  .heroTitleLong {
+    max-width: 18ch;
+  }
+
   .heroGrid,
   .approachGrid,
   .briefContainer {
@@ -933,7 +945,11 @@
 /* Mobile Layout (<= 640px) */
 @media (max-width: 640px) {
   .heroSection {
-    padding: 96px var(--px) 48px;
+    padding: 108px var(--px) 48px;
+  }
+
+  .heroTopUtility {
+    margin-bottom: 18px;
   }
 
   .btnPrimary,

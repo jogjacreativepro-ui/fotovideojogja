@@ -211,19 +211,19 @@ export default function HomeClient({ content }: HomeClientProps) {
                 </div>
               </motion.div>
             </div>
+          </section>
+        </div>
 
-            <div className="np-marquee-band" aria-hidden="true">
-              <div className="np-marquee-track">
-                {[0, 1].map(copy => (
-                  <div className="np-marquee-group" key={copy}>
-                    {marqueeItems.map((item, index) => (
-                      <span className={item.length < 3 ? 'sep' : 'copy'} key={`${copy}-${index}`}>{item}</span>
-                    ))}
-                  </div>
+        <div className="np-marquee-band" aria-hidden="true">
+          <div className="np-marquee-track">
+            {[0, 1].map(copy => (
+              <div className="np-marquee-group" key={copy}>
+                {marqueeItems.map((item, index) => (
+                  <span className={item.length < 3 ? 'sep' : 'copy'} key={`${copy}-${index}`}>{item}</span>
                 ))}
               </div>
-            </div>
-          </section>
+            ))}
+          </div>
         </div>
 
         <section className="np-services" id="layanan" aria-labelledby="np-services-title">
